@@ -1,0 +1,324 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum UserRole {
+  JEFE
+  SECRETARIA
+  ASISTENTE
+  DOMICILIARIO
+  ADMIN
+}
+
+enum SuscriptionStatus {
+  ACTIVA
+  PAUSADA
+  CANCELADA
+  VENCIDA
+}
+
+enum PaymentStatus {
+  PENDIENTE
+  COMPLETADO
+  FALLIDO
+  REEMBOLSADO
+}
+
+enum PaymentMethod {
+  EFECTIVO
+  TRANSFERENCIA
+  STRIPE
+}
+
+enum DeliveryStatus {
+  PENDIENTE
+  ENTREGADO
+  RECHAZADO
+  RETRASADO
+}
+
+enum AuditAction {
+  CREATE
+  READ
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+}
+
+// USUARIO Y ROLES
+model User {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  password      String
+  name          String
+  role          UserRole   @default(ASISTENTE)
+  avatar        String?
+  phone         String?
+  department    String?
+  isActive      Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  lastLogin     DateTime?
+
+  // Relaciones
+  assignedTasks Task[]
+  createdTasks  TaskAssignment[] @relation("CreatedBy")
+  auditLogs     AuditLog[]
+
+  @@index([email])
+  @@index([role])
+}
+
+// CLIENTES
+model Client {
+  id              String     @id @default(cuid())
+  name            String
+  email           String     @unique
+  phone           String?
+  company         String
+  address         String?
+  city            String?
+  country         String?
+  industry        String?
+  taxId           String?
+  contactPerson   String?
+  notes           String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  isActive        Boolean    @default(true)
+
+  // Relaciones
+  subscriptions   Subscription[]
+  consultancies   Consultancy[]
+  documents       Document[]
+  communications  Communication[]
+  reports         Report[]
+
+  @@index([email])
+  @@index([company])
+}
+
+// ASESORÍAS
+model Consultancy {
+  id          String     @id @default(cuid())
+  clientId    String
+  title       String
+  description String?
+  status      String     @default("PENDIENTE") // PENDIENTE, EN_PROGRESO, COMPLETADA
+  startDate   DateTime?
+  endDate     DateTime?
+  budget      Float?
+  assignedTo  String?
+  aiAnalysis  String?    // JSON con análisis de IA
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  client      Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  reports     Report[]
+
+  @@index([clientId])
+  @@index([status])
+}
+
+// SUSCRIPCIONES
+model Subscription {
+  id              String     @id @default(cuid())
+  clientId        String
+  planName        String     // BÁSICO, PROFESIONAL, EMPRESARIAL
+  price           Float
+  currency        String     @default("USD")
+  status          SuscriptionStatus @default(ACTIVA)
+  billingCycle    String     @default("MENSUAL") // MENSUAL, TRIMESTRAL, ANUAL
+  startDate       DateTime   @default(now())
+  endDate         DateTime?
+  renewalDate     DateTime?
+  autoRenewal     Boolean    @default(true)
+  stripeId        String?    // ID de Stripe
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  client          Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  payments        Payment[]
+
+  @@index([clientId])
+  @@index([status])
+}
+
+// PAGOS
+model Payment {
+  id              String     @id @default(cuid())
+  subscriptionId  String
+  amount          Float
+  currency        String     @default("USD")
+  method          PaymentMethod
+  status          PaymentStatus @default(PENDIENTE)
+  reference       String?    // Referencia de banco o Stripe
+  description     String?
+  dueDate         DateTime?
+  paidDate        DateTime?
+  receiptUrl      String?
+  notes           String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  subscription    Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
+  @@index([status])
+}
+
+// DOCUMENTOS
+model Document {
+  id          String     @id @default(cuid())
+  clientId    String
+  title       String
+  description String?
+  fileUrl     String
+  fileType    String     // pdf, xlsx, docx, etc
+  fileSize    Int
+  uploadedBy  String?
+  uploadedAt  DateTime   @default(now())
+  aiSummary   String?    // Resumen generado por IA
+  tags        String[]   @default([])
+
+  client      Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([uploadedAt])
+}
+
+// INFORMES Y REPORTES
+model Report {
+  id              String     @id @default(cuid())
+  clientId        String
+  consultancyId   String?
+  title           String
+  description     String?
+  type            String     // VENTAS, SUSCRIPCIONES, RIESGOS, PERSONALIZADO
+  generatedBy     String?    // ID del usuario o IA
+  content         String?    // JSON con contenido del reporte
+  exportFormat    String     @default("PDF") // PDF, EXCEL, JSON
+  exportUrl       String?
+  isPersonalized  Boolean    @default(false)
+  generatedAt     DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  client          Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  consultancy     Consultancy? @relation(fields: [consultancyId], references: [id], onDelete: SetNull)
+
+  @@index([clientId])
+  @@index([type])
+}
+
+// TAREAS Y FLUJO DE TRABAJO
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  priority    String     @default("MEDIA") // ALTA, MEDIA, BAJA
+  status      String     @default("PENDIENTE") // PENDIENTE, EN_PROGRESO, COMPLETADA
+  dueDate     DateTime?
+  assignedTo  String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  assignee    User       @relation(fields: [assignedTo], references: [id], onDelete: Cascade)
+  assignments TaskAssignment[]
+
+  @@index([assignedTo])
+  @@index([status])
+}
+
+model TaskAssignment {
+  id        String     @id @default(cuid())
+  taskId    String
+  createdBy String
+  notes     String?
+  createdAt DateTime   @default(now())
+
+  task      Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  creator   User       @relation("CreatedBy", fields: [createdBy], references: [id])
+
+  @@index([taskId])
+}
+
+// COMUNICACIÓN INTERNA
+model Communication {
+  id          String     @id @default(cuid())
+  clientId    String?
+  type        String     // CORREO, LLAMADA, MENSAJE
+  from        String
+  to          String
+  subject     String?
+  content     String?
+  attachments String[]   @default([])
+  timestamp   DateTime   @default(now())
+  isRead      Boolean    @default(false)
+
+  client      Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([clientId])
+  @@index([type])
+}
+
+// ENTREGAS (DOMICILIARIO)
+model Delivery {
+  id              String     @id @default(cuid())
+  trackingNumber  String     @unique
+  documentTitle   String
+  from            String
+  to              String
+  address         String
+  city            String
+  status          DeliveryStatus @default(PENDIENTE)
+  scheduledDate   DateTime
+  deliveredDate   DateTime?
+  signatureUrl    String?
+  notes           String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([status])
+  @@index([scheduledDate])
+}
+
+// AUDITORÍA
+model AuditLog {
+  id            String     @id @default(cuid())
+  userId        String
+  action        AuditAction
+  entity        String     // Nombre de la entidad modificada
+  entityId      String     // ID de la entidad
+  changes       String?    // JSON con cambios
+  ipAddress     String?
+  userAgent     String?
+  timestamp     DateTime   @default(now())
+
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([timestamp])
+  @@index([entityId])
+}
+
+// NOTIFICACIONES
+model Notification {
+  id        String     @id @default(cuid())
+  title     String
+  message   String
+  type      String     // INFO, WARNING, ERROR, SUCCESS
+  isRead    Boolean    @default(false)
+  createdAt DateTime   @default(now())
+
+  @@index([isRead])
+}

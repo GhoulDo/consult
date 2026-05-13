@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary: #0284c7;
+  --primary-dark: #0369a1;
+  --secondary: #64748b;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --light: #f9fafb;
+  --dark: #111827;
+}
+
+* {
+  @apply border-slate-200;
+}
+
+body {
+  @apply bg-white text-slate-900;
+}
+
+.container {
+  @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+}
+
+/* Estilos para botones */
+.btn-primary {
+  @apply bg-primary hover:bg-primary-dark text-white font-semibold py-2 px-4 rounded-lg transition;
+}
+
+.btn-secondary {
+  @apply bg-slate-200 hover:bg-slate-300 text-slate-900 font-semibold py-2 px-4 rounded-lg transition;
+}
+
+.btn-danger {
+  @apply bg-danger hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg transition;
+}
+
+/* Estilos para cards */
+.card {
+  @apply bg-white rounded-lg shadow-md p-6;
+}
+
+.card-hover {
+  @apply card hover:shadow-lg transition;
+}
+
+/* Estilos para formularios */
+.form-input {
+  @apply w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary;
+}
+
+.form-label {
+  @apply block text-sm font-medium text-slate-700 mb-2;
+}
+
+/* Estilos para tablas */
+.table-container {
+  @apply overflow-x-auto;
+}
+
+table {
+  @apply w-full border-collapse;
+}
+
+th {
+  @apply bg-slate-100 text-left px-6 py-3 font-semibold text-slate-900 border-b;
+}
+
+td {
+  @apply px-6 py-3 border-b;
+}
+
+tr:hover {
+  @apply bg-slate-50;
+}
